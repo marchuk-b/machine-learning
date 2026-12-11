@@ -88,9 +88,12 @@ class KANLayer(nn.Module):
 class KAN(nn.Module):
     # Мережа KAN: композиція шарів KANLayer. widths = [n_in, h1, ..., n_out]
 
-    def __init__(self, widths, grid_size=5, spline_order=3, grid_range=(-3.0, 3.0)):
+    def __init__(self, widths, grid_size=5, spline_order=3, grid_range=(-3.0, 3.0), adapt_hidden_grids=True):
+        # adapt_hidden_grids=False: update_grid_from_samples підлаштовує лише сітку 1-го шару,
+        # сітки прихованих шарів лишаються фіксованими (див. розд. 8.1 ноутбука)
         super().__init__()
         self.widths = list(widths)
+        self.adapt_hidden_grids = adapt_hidden_grids
         self.layers = nn.ModuleList(
             [KANLayer(widths[i], widths[i + 1], grid_size, spline_order, grid_range) for i in range(len(widths) - 1)])
 
@@ -105,8 +108,9 @@ class KAN(nn.Module):
     @torch.no_grad()
     def update_grid_from_samples(self, x):
         # Послідовно підлаштовує сітки всіх шарів під реальні активації на вибірці x
-        for layer in self.layers:
-            layer.update_grid(x)
+        for idx, layer in enumerate(self.layers):
+            if idx == 0 or self.adapt_hidden_grids:
+                layer.update_grid(x)
             x = layer(x)
 
 
